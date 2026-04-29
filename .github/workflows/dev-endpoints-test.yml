@@ -1,0 +1,26 @@
+name: Dev endpoints test
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  test-dev-endpoints:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install
+        run: npm ci
+      - name: Start dev server
+        run: |
+          nohup npm run dev > dev.log 2>&1 &
+      - name: Wait for server
+        run: npx wait-on http://localhost:3000 || (sleep 3 && npx wait-on http://localhost:3000)
+      - name: Run admin dev tests
+        run: node scripts/test-admin-dev.js

@@ -36,3 +36,29 @@ User/Worker Management: Tools to suspend or delete accounts that violate communi
 Dispute Resolution: A ticket-based system to handle complaints from either customers or workers regarding service quality or payments.
 
 Platform Analytics: Data visualizations showing hot zones (areas with high demand) and service category trends.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

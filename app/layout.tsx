@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Figtree } from "next/font/google";
 import "./globals.css";
-import Navbar from "@/component/navbar";
+import Navbar from "@/components/navbar";
+import OnboardingGate from "@/components/OnboardingGate";
 import { cn } from "@/lib/utils";
+import { ClerkProvider } from "@clerk/nextjs";
+import { ThemeProvider } from "@/components/theme-provider";
 
 const figtree = Figtree({subsets:['latin'],variable:'--font-sans'});
 
@@ -27,13 +30,26 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={cn("font-sans", figtree.variable)}>
+    <ClerkProvider>
+    <html lang="en" className={cn("font-sans", figtree.variable)} suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <Navbar/>
-        {children}
+
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
+            <OnboardingGate />
+            <Navbar/>
+            {/* ToastProvider to show action feedback */}
+            {/* eslint-disable-next-line @typescript-eslint/no-var-requires */}
+            {typeof window !== "undefined" && require("@/components/ToastProvider").ToastProvider({ children })}
+          </ThemeProvider>
       </body>
     </html>
+    </ClerkProvider>
   );
 }
