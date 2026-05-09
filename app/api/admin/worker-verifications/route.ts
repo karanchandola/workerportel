@@ -3,6 +3,7 @@ import { getCurrentAccount } from "@/lib/server/auth";
 import { connectDB } from "@/lib/server/db";
 import WorkerProfile from "@/models/WorkerProfile";
 import WorkerDocument from "@/models/WorkerDocument";
+import "@/models/ServiceCategory";
 
 export async function GET(req: Request) {
   try {

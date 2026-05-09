@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/server/db";
 import WorkerProfile from "@/models/WorkerProfile";
 import { parseRadiusKm, radiusKmToMeters } from "@/lib/server/radius";
+import "@/models/ServiceCategory";
 import { getMongoFriendlyError } from "@/lib/server/mongo-error";
 import Account from "@/models/Account";
+import { getCurrentAccount } from "@/lib/server/auth";
 
 function toRadians(value: number) {
   return (value * Math.PI) / 180;
@@ -32,6 +34,7 @@ function calculateDistanceKm(
 
 export async function GET(req: Request) {
   try {
+    const currentAccount = await getCurrentAccount();
     const { searchParams } = new URL(req.url);
     const lat = Number(searchParams.get("lat"));
     const lng = Number(searchParams.get("lng"));
@@ -99,7 +102,11 @@ export async function GET(req: Request) {
       return workerObj;
     });
 
-    return NextResponse.json({ workers: workersWithDistance }, { status: 200 });
+    const visibleWorkers = currentAccount
+      ? workersWithDistance.filter((worker) => String(worker.accountId?._id || worker.accountId) !== String(currentAccount._id))
+      : workersWithDistance;
+
+    return NextResponse.json({ workers: visibleWorkers }, { status: 200 });
   } catch (error) {
     console.error("Get workers error", error);
     return NextResponse.json({ error: getMongoFriendlyError(error) }, { status: 500 });

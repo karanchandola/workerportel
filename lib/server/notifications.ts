@@ -6,7 +6,7 @@ type CreateNotificationInput = {
   accountId: string;
   title: string;
   body: string;
-  type?: "system" | "request" | "booking" | "payment" | "verification" | "admin";
+  type?: "system" | "request" | "request_update" | "booking" | "payment" | "review" | "report" | "verification" | "admin" | "admin_message";
   referenceId?: string;
 };
 

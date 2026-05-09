@@ -1,7 +1,19 @@
 "use client";
 
 import React from "react";
-import { XCircle } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function ConfirmDialog({
   open,
@@ -25,27 +37,33 @@ export default function ConfirmDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="mx-4 w-full max-w-lg rounded bg-card p-6 shadow-lg">
-        <div className="mb-4 flex items-start justify-between">
-          <div>
-            <h3 className="text-lg font-bold">{title || "Confirm action"}</h3>
-            {message && <p className="text-sm text-muted-foreground">{message}</p>}
+    <AlertDialog open={open} onOpenChange={(next) => { if (!next) onCancel(); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <div className="flex items-start gap-3">
+            <div className="rounded-full bg-rose-500/10 p-2 text-rose-500">
+              <AlertTriangle className="h-5 w-5" />
+            </div>
+            <div className="space-y-1 text-left">
+              <AlertDialogTitle>{title || "Confirm action"}</AlertDialogTitle>
+              {message && <AlertDialogDescription>{message}</AlertDialogDescription>}
+            </div>
           </div>
-          <button onClick={onCancel} className="rounded p-1 hover:bg-secondary">
-            <XCircle className="h-5 w-5 text-muted-foreground" />
-          </button>
-        </div>
+        </AlertDialogHeader>
 
-        <div className="flex justify-end gap-2">
-          <button onClick={onCancel} disabled={loading} className="rounded border px-3 py-1.5 text-sm">
-            {cancelLabel}
-          </button>
-          <button onClick={onConfirm} disabled={loading} className="rounded bg-rose-600 px-3 py-1.5 text-sm font-medium text-white">
-            {loading ? "Working..." : confirmLabel}
-          </button>
-        </div>
-      </div>
-    </div>
+        <AlertDialogFooter>
+          <AlertDialogCancel asChild>
+            <Button variant="outline" onClick={onCancel} disabled={loading}>
+              {cancelLabel}
+            </Button>
+          </AlertDialogCancel>
+          <AlertDialogAction asChild>
+            <Button onClick={onConfirm} disabled={loading} className="bg-rose-600 text-white hover:bg-rose-700">
+              {loading ? "Working..." : confirmLabel}
+            </Button>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

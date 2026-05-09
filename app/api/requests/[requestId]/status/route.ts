@@ -7,6 +7,29 @@ import RequestStatusLog from "@/models/RequestStatusLog";
 import WorkerProfile from "@/models/WorkerProfile";
 import { REQUEST_STATUSES } from "@/models/constants";
 
+function normalizeImageUrls(input: unknown): string[] {
+  if (Array.isArray(input)) {
+    return input
+      .map((value) => String(value || "").trim())
+      .filter((value) => value.length > 0)
+      .slice(0, 8);
+  }
+
+  if (typeof input === "string") {
+    return input
+      .split(/\r?\n|,/) 
+      .map((value) => value.trim())
+      .filter((value) => value.length > 0)
+      .slice(0, 8);
+  }
+
+  return [];
+}
+
+function generateSixDigitPin() {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+
 export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ requestId: string }> }
@@ -49,11 +72,42 @@ export async function PATCH(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
+    if (account.role === "worker" && !["accepted", "declined", "in_progress", "completed"].includes(nextStatus)) {
+      return NextResponse.json({ error: "Workers can only accept, decline, start, or complete jobs" }, { status: 400 });
+    }
+
+    if (account.role === "user" && !["cancelled", "disputed", "completed"].includes(nextStatus)) {
+      return NextResponse.json({ error: "Users can only cancel, dispute, or confirm completion" }, { status: 400 });
+    }
+    if (nextStatus === "accepted" && requestDoc.status !== "requested") {
+      return NextResponse.json({ error: "Only pending requests can be accepted" }, { status: 400 });
+    }
+    if (nextStatus === "declined" && requestDoc.status !== "requested") {
+      return NextResponse.json({ error: "Only pending requests can be declined" }, { status: 400 });
+    }
+
+    if (nextStatus === "in_progress" && !["accepted"].includes(requestDoc.status)) {
+      return NextResponse.json({ error: "Only accepted jobs can be started" }, { status: 400 });
+    }
+
+    if (nextStatus === "completed" && !["accepted", "in_progress"].includes(requestDoc.status)) {
+      return NextResponse.json({ error: "Only accepted or in-progress jobs can be completed" }, { status: 400 });
+    }
+
     const fromStatus = requestDoc.status;
     requestDoc.status = nextStatus;
 
     if (nextStatus === "accepted") {
       requestDoc.acceptedAt = new Date();
+      requestDoc.addressVisibleToWorker = false;
+      requestDoc.contactVisibleToWorker = false;
+      if (!requestDoc.completionPin) {
+        requestDoc.completionPin = generateSixDigitPin();
+        requestDoc.completionPinIssuedAt = new Date();
+      }
+    }
+
+    if (nextStatus === "in_progress") {
       requestDoc.addressVisibleToWorker = true;
       requestDoc.contactVisibleToWorker = true;
     }
@@ -69,8 +123,24 @@ export async function PATCH(
     }
 
     if (nextStatus === "completed") {
+      if (account.role === "worker") {
+        const pinFromWorker = String(body?.completionPin || "").trim();
+        if (!pinFromWorker || pinFromWorker !== String(requestDoc.completionPin || "")) {
+          return NextResponse.json({ error: "Invalid PIN. Ask customer for the service PIN." }, { status: 400 });
+        }
+        requestDoc.completedVerifiedByPinAt = new Date();
+      }
+
       requestDoc.completedAt = new Date();
       requestDoc.finalAmount = Number(body?.finalAmount || requestDoc.finalAmount || 0);
+      requestDoc.completionProofImageUrls = normalizeImageUrls(body?.completionProofImageUrls);
+
+      // Increment completedJobs for the worker
+      const worker = await WorkerProfile.findById(requestDoc.workerId);
+      if (worker) {
+        worker.completedJobs += 1;
+        await worker.save();
+      }
     }
 
     await requestDoc.save();
@@ -87,39 +157,57 @@ export async function PATCH(
     const workerAccountId = worker?.accountId && typeof worker.accountId === "object" ? String((worker.accountId as { _id?: unknown })._id || "") : "";
     const customerAccountId = String(requestDoc.customerId);
 
+    const notificationWarnings: string[] = [];
+
     if (nextStatus === "accepted") {
-      await createNotification({
-        accountId: customerAccountId,
-        title: "Request accepted",
-        body: `Your request ${requestDoc.requestCode} was accepted by the worker.`,
-        type: "request",
-        referenceId: String(requestDoc._id),
-      });
+      try {
+        await createNotification({
+          accountId: customerAccountId,
+          title: "Request accepted",
+          body: `Your request ${requestDoc.requestCode} was accepted by the worker.`,
+          type: "request",
+          referenceId: String(requestDoc._id),
+        });
+      } catch (notificationError) {
+        console.error("Request accepted notification error", notificationError);
+        notificationWarnings.push("accepted_notification_failed");
+      }
     }
 
     if (nextStatus === "declined") {
-      await createNotification({
-        accountId: customerAccountId,
-        title: "Request declined",
-        body: `Your request ${requestDoc.requestCode} was declined by the worker.`,
-        type: "request",
-        referenceId: String(requestDoc._id),
-      });
+      try {
+        await createNotification({
+          accountId: customerAccountId,
+          title: "Request declined",
+          body: `Your request ${requestDoc.requestCode} was declined by the worker.`,
+          type: "request",
+          referenceId: String(requestDoc._id),
+        });
+      } catch (notificationError) {
+        console.error("Request declined notification error", notificationError);
+        notificationWarnings.push("declined_notification_failed");
+      }
     }
 
     if (nextStatus === "cancelled" && workerAccountId) {
-      await createNotification({
-        accountId: workerAccountId,
-        title: "Request cancelled",
-        body: `Request ${requestDoc.requestCode} was cancelled.`,
-        type: "request",
-        referenceId: String(requestDoc._id),
-      });
+      try {
+        await createNotification({
+          accountId: workerAccountId,
+          title: "Request cancelled",
+          body: `Request ${requestDoc.requestCode} was cancelled.`,
+          type: "request",
+          referenceId: String(requestDoc._id),
+        });
+      } catch (notificationError) {
+        console.error("Request cancelled notification error", notificationError);
+        notificationWarnings.push("cancelled_notification_failed");
+      }
     }
 
-    return NextResponse.json({ request: requestDoc }, { status: 200 });
+    return NextResponse.json({ request: requestDoc, notificationWarnings }, { status: 200 });
   } catch (error) {
     console.error("Update request status error", error);
-    return NextResponse.json({ error: "Failed to update status" }, { status: 500 });
+    const message = error instanceof Error ? error.message : "Failed to update status";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

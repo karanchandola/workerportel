@@ -43,10 +43,13 @@ export const SUPPORT_STATUSES = ["open", "in_review", "resolved", "closed"] as c
 
 export const NOTIFICATION_TYPES = [
   "booking",
+  "request",
   "request_update",
   "payment",
   "review",
   "report",
+  "verification",
+  "admin",
   "admin_message",
   "system",
 ] as const;

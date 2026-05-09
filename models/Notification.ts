@@ -16,6 +16,14 @@ const NotificationSchema = new Schema(
 NotificationSchema.index({ accountId: 1, isRead: 1, createdAt: -1 });
 
 export type NotificationDocument = InferSchemaType<typeof NotificationSchema>;
+const existingNotificationModel = mongoose.models.Notification as mongoose.Model<NotificationDocument> | undefined;
 
-export default (mongoose.models.Notification as mongoose.Model<NotificationDocument>) ||
-  mongoose.model<NotificationDocument>("Notification", NotificationSchema);
+if (existingNotificationModel) {
+  // Keep enum values in sync during dev hot-reload without requiring server restart.
+  const typePath = existingNotificationModel.schema.path("type") as unknown as { enumValues?: string[] };
+  if (typePath && Array.isArray(typePath.enumValues)) {
+    typePath.enumValues = [...NOTIFICATION_TYPES];
+  }
+}
+
+export default existingNotificationModel || mongoose.model<NotificationDocument>("Notification", NotificationSchema);

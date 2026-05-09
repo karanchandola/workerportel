@@ -9,6 +9,7 @@ const ReviewSchema = new Schema(
     targetType: { type: String, enum: REVIEW_TARGET_TYPES, required: true },
     rating: { type: Number, min: 1, max: 5, required: true },
     comment: { type: String, trim: true },
+    imageUrls: [{ type: String, trim: true }],
     isFlagged: { type: Boolean, default: false },
     moderationStatus: { type: String, enum: REVIEW_MODERATION_STATUSES, default: "visible" },
   },

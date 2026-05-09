@@ -7,10 +7,30 @@ import { createNotification } from "@/lib/server/notifications";
 import ServiceRequest from "@/models/ServiceRequest";
 import RequestStatusLog from "@/models/RequestStatusLog";
 import WorkerProfile from "@/models/WorkerProfile";
+import ServiceCategory from "@/models/ServiceCategory";
 
 function maskAddress(line1: string, city: string) {
   const safeLine = line1?.slice(0, 8) || "Address";
   return `${safeLine}..., ${city}`;
+}
+
+function normalizeImageUrls(input: unknown): string[] {
+  if (Array.isArray(input)) {
+    return input
+      .map((value) => String(value || "").trim())
+      .filter((value) => value.length > 0)
+      .slice(0, 8);
+  }
+
+  if (typeof input === "string") {
+    return input
+      .split(/\r?\n|,/) 
+      .map((value) => value.trim())
+      .filter((value) => value.length > 0)
+      .slice(0, 8);
+  }
+
+  return [];
 }
 
 export async function GET() {
@@ -28,10 +48,11 @@ export async function GET() {
       query = { customerId: account._id };
     } else if (account.role === "worker") {
       const profile = await WorkerProfile.findOne({ accountId: account._id });
-      if (!profile) {
-        return NextResponse.json({ requests: [] }, { status: 200 });
+      if (profile) {
+        query = { $or: [{ customerId: account._id }, { workerId: profile._id }] };
+      } else {
+        query = { customerId: account._id };
       }
-      query = { workerId: profile._id };
     }
 
     const requests = await ServiceRequest.find(query)
@@ -58,14 +79,32 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (account.role !== "user") {
-      return NextResponse.json({ error: "Only customers can create requests" }, { status: 403 });
-    }
-
     const body = await req.json();
 
     if (!body?.workerId || !body?.categoryId || !body?.issueTitle || !body?.issueDescription || !body?.address) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(body.workerId)) {
+      return NextResponse.json({ error: "Invalid workerId" }, { status: 400 });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(body.categoryId)) {
+      return NextResponse.json({ error: "Invalid categoryId" }, { status: 400 });
+    }
+
+    const scheduledStart = new Date(body.scheduledStart);
+    if (Number.isNaN(scheduledStart.getTime())) {
+      return NextResponse.json({ error: "Invalid scheduledStart" }, { status: 400 });
+    }
+
+    const scheduledEnd = body.scheduledEnd ? new Date(body.scheduledEnd) : undefined;
+    if (body.scheduledEnd && (!scheduledEnd || Number.isNaN(scheduledEnd.getTime()))) {
+      return NextResponse.json({ error: "Invalid scheduledEnd" }, { status: 400 });
+    }
+
+    if (scheduledEnd && scheduledEnd <= scheduledStart) {
+      return NextResponse.json({ error: "scheduledEnd must be after scheduledStart" }, { status: 400 });
     }
 
     const requestedRadiusKm = Number(body?.requestedRadiusKm || 10);
@@ -75,9 +114,23 @@ export async function POST(req: Request) {
 
     await connectDB();
 
-    const worker = await WorkerProfile.findById(body.workerId);
+    const worker = await WorkerProfile.findById(body.workerId).select("accountId categories");
     if (!worker) {
       return NextResponse.json({ error: "Worker not found" }, { status: 404 });
+    }
+
+    if (String(worker.accountId) === String(account._id)) {
+      return NextResponse.json({ error: "You cannot request your own services" }, { status: 400 });
+    }
+
+    const categoryExists = await ServiceCategory.exists({ _id: body.categoryId });
+    if (!categoryExists) {
+      return NextResponse.json({ error: "Category not found" }, { status: 404 });
+    }
+
+    const workerCategoryIds = (worker.categories || []).map((id) => String(id));
+    if (!workerCategoryIds.includes(String(body.categoryId))) {
+      return NextResponse.json({ error: "Selected category is not offered by this worker" }, { status: 400 });
     }
 
     const requestDoc = await ServiceRequest.create({
@@ -88,13 +141,14 @@ export async function POST(req: Request) {
       addressId: body.addressId ? new mongoose.Types.ObjectId(body.addressId) : new mongoose.Types.ObjectId(),
       issueTitle: body.issueTitle,
       issueDescription: body.issueDescription,
+      issueImageUrls: normalizeImageUrls(body.issueImageUrls),
       customerAddressMasked: maskAddress(body.address.line1, body.address.city),
       customerAddressFull: body.address,
       addressVisibleToWorker: false,
       contactVisibleToWorker: false,
       requestedRadiusKm,
-      scheduledStart: new Date(body.scheduledStart),
-      scheduledEnd: body.scheduledEnd ? new Date(body.scheduledEnd) : undefined,
+      scheduledStart,
+      scheduledEnd,
       status: "requested",
       quotedAmount: body.quotedAmount,
       paymentMode: body.paymentMode || "both",
@@ -107,27 +161,40 @@ export async function POST(req: Request) {
       note: "Request created",
     });
 
+    const notificationWarnings: string[] = [];
+
     if (worker.accountId) {
+      try {
+        await createNotification({
+          accountId: String(worker.accountId),
+          title: "New service request",
+          body: `${account.fullName} requested ${body.issueTitle || "a service"} for ${scheduledStart.toLocaleString()}`,
+          type: "request",
+          referenceId: String(requestDoc._id),
+        });
+      } catch (notificationError) {
+        console.error("Create request worker notification error", notificationError);
+        notificationWarnings.push("worker_notification_failed");
+      }
+    }
+
+    try {
       await createNotification({
-        accountId: String(worker.accountId),
-        title: "New service request",
-        body: `${account.fullName} requested ${body.issueTitle || "a service"} for ${new Date(body.scheduledStart).toLocaleString()}`,
+        accountId: String(account._id),
+        title: "Request sent",
+        body: `Your request ${requestDoc.requestCode} is waiting for worker response.`,
         type: "request",
         referenceId: String(requestDoc._id),
       });
+    } catch (notificationError) {
+      console.error("Create request customer notification error", notificationError);
+      notificationWarnings.push("customer_notification_failed");
     }
 
-    await createNotification({
-      accountId: String(account._id),
-      title: "Request sent",
-      body: `Your request ${requestDoc.requestCode} is waiting for worker response.`,
-      type: "request",
-      referenceId: String(requestDoc._id),
-    });
-
-    return NextResponse.json({ request: requestDoc }, { status: 201 });
+    return NextResponse.json({ request: requestDoc, notificationWarnings }, { status: 201 });
   } catch (error) {
     console.error("Create request error", error);
-    return NextResponse.json({ error: "Failed to create request" }, { status: 500 });
+    const message = error instanceof Error ? error.message : "Failed to create request";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

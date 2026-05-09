@@ -1,19 +1,14 @@
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
-import { Search, MapPin, RotateCcw } from 'lucide-react';
-import PremiumWorkerCard from '@/components/PremiumWorkerCard';
-import MultiCategoryFilter from '@/components/MultiCategoryFilter';
 import WorkerProfileModal from '@/components/WorkerProfileModal';
+import { PageHeader } from '@/components/PageHeader';
+import { ServiceFilters, type ServiceCategory } from '@/components/services/ServiceFilters';
+import { ServiceWorkersGrid } from '@/components/services/ServiceWorkersGrid';
 
 const DISTANCE_OPTIONS = [5, 10, 15];
 const SAMPLE_LOCATION = { lat: 28.6139, lng: 77.209 };
 
-type ServiceCategory = {
-  id: string;
-  name: string;
-  icon?: string;
-};
 
 type Worker = {
   id: string;
@@ -253,136 +248,48 @@ function ServicesPage() {
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-8">
-        <div className="mb-8">
-          <h1 className="text-4xl font-bold text-foreground mb-2">Find Services Near You</h1>
-          <p className="text-muted-foreground">
-            {locationMode === 'nearby'
-              ? 'Browse verified workers in your neighborhood'
-              : 'Browse workers across all locations'}
-          </p>
-          {locationMode === 'nearby' && locationSource === 'saved-address' && (
-            <p className="mt-1 text-xs text-muted-foreground">Using your saved default address.</p>
-          )}
-          {locationMode === 'nearby' && locationSource === 'browser' && (
-            <p className="mt-1 text-xs text-muted-foreground">Using browser location.</p>
-          )}
-          {locationMode === 'nearby' && locationSource === 'sample' && (
-            <p className="mt-1 text-xs text-amber-600">Browser location unavailable, using fallback location.</p>
-          )}
-        </div>
+        <PageHeader
+          eyebrow="Worker Directory"
+          title="Find Services Near You"
+          description={locationMode === 'nearby' ? 'Browse verified workers in your neighborhood.' : 'Browse workers across all locations.'}
+        />
 
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-8">
-          <div className="lg:col-span-3 space-y-4">
-            <div className="relative">
-              <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-muted-foreground w-5 h-5" />
-              <input
-                type="text"
-                placeholder="Search by name or skill..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-12 pr-4 py-3.5 border border-border rounded-lg bg-card text-card-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent transition-all"
-              />
-            </div>
-
-            <div className="flex gap-3 flex-wrap">
-              <button
-                onClick={() => setLocationMode('nearby')}
-                className={`px-4 py-2 rounded-lg font-medium text-sm transition-all ${
-                  locationMode === 'nearby'
-                    ? 'bg-accent text-accent-foreground shadow-lg'
-                    : 'bg-secondary text-secondary-foreground hover:bg-secondary/80'
-                }`}
-              >
-                Use Nearby
-              </button>
-              <button
-                onClick={() => setLocationMode('all')}
-                className={`px-4 py-2 rounded-lg font-medium text-sm transition-all ${
-                  locationMode === 'all'
-                    ? 'bg-accent text-accent-foreground shadow-lg'
-                    : 'bg-secondary text-secondary-foreground hover:bg-secondary/80'
-                }`}
-              >
-                Show All Locations
-              </button>
-
-              {DISTANCE_OPTIONS.map((distance) => (
-                <button
-                  key={distance}
-                  onClick={() => setSelectedDistance(distance)}
-                  disabled={locationMode === 'all'}
-                  className={`px-4 py-2 rounded-lg font-medium text-sm transition-all ${
-                    selectedDistance === distance
-                      ? 'bg-accent text-accent-foreground shadow-lg'
-                      : 'bg-secondary text-secondary-foreground hover:bg-secondary/80'
-                  } ${locationMode === 'all' ? 'opacity-50 cursor-not-allowed' : ''}`}
-                >
-                  <MapPin className="w-4 h-4 inline mr-1.5" />
-                  Within {distance} km
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="lg:col-span-1">
-            <MultiCategoryFilter
-              categories={categories}
-              selectedCategories={selectedCategories}
-              onCategoriesChange={setSelectedCategories}
-            />
-          </div>
-        </div>
-
-        <div className="flex justify-between items-center mb-6">
-          <p className="text-sm text-muted-foreground font-medium">
-            {filteredWorkers.length} workers found
-          </p>
-          {selectedCategories.length > 0 && (
-            <button
-              onClick={() => setSelectedCategories([])}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-accent hover:text-accent/80 transition-colors"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Clear Filters
-            </button>
-          )}
-        </div>
-
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="text-center">
-              <div className="w-12 h-12 rounded-full border-4 border-border border-t-accent animate-spin mx-auto mb-4"></div>
-              <p className="text-muted-foreground">Loading workers...</p>
-            </div>
-          </div>
-        ) : error ? (
-          <div className="flex flex-col items-center justify-center py-20 px-4">
-            <h3 className="text-2xl font-bold text-foreground mb-2">Unable to load workers</h3>
-            <p className="text-muted-foreground text-center max-w-md">{error}</p>
-          </div>
-        ) : filteredWorkers.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 px-4">
-            <div className="text-6xl mb-4">🔍</div>
-            <h3 className="text-2xl font-bold text-foreground mb-2">No workers found</h3>
-            <p className="text-muted-foreground text-center max-w-md">
-              Try adjusting your search filters or distance radius to find more workers
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredWorkers.map((worker, index) => (
-              <div key={worker.id} style={{ animationDelay: `${index * 50}ms` }} className="animate-slide-in">
-                <PremiumWorkerCard
-                  worker={worker}
-                  onViewProfile={() => {
-                    setSelectedWorker(worker);
-                    setIsModalOpen(true);
-                  }}
-                />
-              </div>
-            ))}
-          </div>
+        {locationMode === 'nearby' && locationSource === 'saved-address' && (
+          <p className="mt-3 text-xs text-muted-foreground">Using your saved default address.</p>
         )}
+        {locationMode === 'nearby' && locationSource === 'browser' && (
+          <p className="mt-3 text-xs text-muted-foreground">Using browser location.</p>
+        )}
+        {locationMode === 'nearby' && locationSource === 'sample' && (
+          <p className="mt-3 text-xs text-amber-600">Browser location unavailable, using fallback location.</p>
+        )}
+
+        <ServiceFilters
+          categories={categories}
+          selectedCategories={selectedCategories}
+          onCategoriesChange={setSelectedCategories}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          locationMode={locationMode}
+          onLocationModeChange={setLocationMode}
+          selectedDistance={selectedDistance}
+          onDistanceChange={setSelectedDistance}
+          distanceOptions={DISTANCE_OPTIONS}
+        />
+
+        <div className="mt-4 flex items-center justify-between">
+          <p className="text-sm font-medium text-muted-foreground">{filteredWorkers.length} workers found</p>
+        </div>
+
+        <ServiceWorkersGrid
+          workers={filteredWorkers}
+          loading={loading}
+          error={error}
+          onOpenWorker={(worker) => {
+            setSelectedWorker(worker);
+            setIsModalOpen(true);
+          }}
+        />
       </div>
 
       {selectedWorker && (

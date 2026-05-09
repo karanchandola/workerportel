@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { ArrowRight, CalendarCheck2, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 
 export default function Home() {
   return (
     <div className="min-h-screen bg-background">
       <section className="container mx-auto px-4 pb-10 pt-12 md:pt-20">
         <div className="mx-auto max-w-4xl text-center">
-          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+          <Badge variant="outline" className="mb-4 gap-2 rounded-full px-3 py-1 text-xs font-medium text-muted-foreground">
             <Sparkles className="h-3.5 w-3.5" /> Trusted local services, booked in minutes
-          </p>
+          </Badge>
 
           <h1 className="text-4xl font-bold tracking-tight text-foreground md:text-6xl">
             Book Skilled Workers
@@ -21,26 +23,20 @@ export default function Home() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/pages/users/services"
-              className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
-            >
+            <Link href="/pages/users/services" className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
               Explore Services <ArrowRight className="h-4 w-4" />
             </Link>
-            <Link
-              href="/pages/users/bookings"
-              className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-5 py-2.5 text-sm font-semibold text-card-foreground transition hover:bg-secondary"
-            >
+            <Link href="/pages/users/bookings" className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-semibold text-card-foreground transition hover:bg-secondary">
               View My Bookings
             </Link>
           </div>
-
         </div>
       </section>
 
       <section className="container mx-auto px-4 pb-14">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+          <Card>
+            <CardContent className="p-5">
             <div className="mb-3 inline-flex rounded-lg bg-secondary p-2">
               <ShieldCheck className="h-5 w-5 text-foreground" />
             </div>
@@ -48,32 +44,38 @@ export default function Home() {
             <p className="mt-2 text-sm text-muted-foreground">
               Hire with confidence from trusted workers with ratings, badges, and real profiles.
             </p>
-          </div>
+            </CardContent>
+          </Card>
 
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+          <Card>
+            <CardContent className="p-5">
             <div className="mb-3 inline-flex rounded-lg bg-secondary p-2">
               <CalendarCheck2 className="h-5 w-5 text-foreground" />
-            </div>
+            </div>  
             <h3 className="text-lg font-semibold text-card-foreground">Easy Booking Flow</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               Pick date and time quickly, then track each request from pending to completed.
             </p>
-          </div>
+            </CardContent>
+          </Card>
 
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+          <Card>
+            <CardContent className="p-5">
             <div className="mb-3 inline-flex rounded-lg bg-secondary p-2">
               <Users className="h-5 w-5 text-foreground" />
             </div>
             <h3 className="text-lg font-semibold text-card-foreground">Local & Fast Support</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               Connect with nearby experts for plumbing, electrical, carpentry, painting, and more.
-            </p>
-          </div>
+            </p>  
+            </CardContent>
+          </Card>
         </div>
       </section>
 
       <section className="container mx-auto px-4 pb-16">
-        <div className="rounded-2xl border border-border bg-card p-6 md:p-8">
+        <Card>
+          <CardContent className="p-6 md:p-8">
           <h2 className="text-2xl font-bold text-card-foreground">Quick Links</h2>
           <p className="mt-2 text-sm text-muted-foreground">
             Jump directly to key pages in your app.
@@ -105,7 +107,8 @@ export default function Home() {
               Contact
             </Link>
           </div>
-        </div>
+          </CardContent>
+        </Card>
       </section>
     </div>
   );

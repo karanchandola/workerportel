@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect } from "react";
 import ReactDOM from "react-dom";
 
 type Toast = { id: string; title?: string; message?: string; type?: "success" | "error" | "info" };
@@ -17,6 +17,11 @@ export function useToast() {
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const push = useCallback((t: Omit<Toast, "id">) => {
     const id = `t_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -27,17 +32,28 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ push }}>
       {children}
-      {typeof window !== "undefined" && ReactDOM.createPortal(
-        <div className="fixed right-4 top-4 z-50 flex flex-col gap-3">
-          {toasts.map((t) => (
-            <div key={t.id} className={`rounded p-3 shadow ${t.type === "success" ? "bg-emerald-600 text-white" : t.type === "error" ? "bg-rose-600 text-white" : "bg-gray-800 text-white"}`}>
-              {t.title && <div className="font-semibold">{t.title}</div>}
-              {t.message && <div className="text-sm">{t.message}</div>}
-            </div>
-          ))}
-        </div>,
-        document.body
-      )}
+      {mounted
+        ? ReactDOM.createPortal(
+            <div className="fixed bottom-4 right-4 z-9999 flex max-w-[90vw] flex-col gap-3 sm:max-w-sm">
+              {toasts.map((t) => (
+                <div
+                  key={t.id}
+                  className={`rounded p-3 shadow ${
+                    t.type === "success"
+                      ? "bg-emerald-600 text-white"
+                      : t.type === "error"
+                        ? "bg-rose-600 text-white"
+                        : "bg-gray-800 text-white"
+                  }`}
+                >
+                  {t.title && <div className="font-semibold">{t.title}</div>}
+                  {t.message && <div className="text-sm">{t.message}</div>}
+                </div>
+              ))}
+            </div>,
+            document.body
+          )
+        : null}
     </ToastContext.Provider>
   );
 }

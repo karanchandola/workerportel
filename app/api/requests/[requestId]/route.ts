@@ -4,6 +4,12 @@ import { connectDB } from "@/lib/server/db";
 import ServiceRequest from "@/models/ServiceRequest";
 import RequestStatusLog from "@/models/RequestStatusLog";
 import WorkerProfile from "@/models/WorkerProfile";
+import Review from "@/models/Review";
+import "@/models/ServiceCategory";
+
+function generateSixDigitPin() {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
 
 export async function GET(_req: Request, { params }: { params: Promise<{ requestId: string }> }) {
   try {
@@ -33,9 +39,46 @@ export async function GET(_req: Request, { params }: { params: Promise<{ request
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const logs = await RequestStatusLog.find({ requestId: request._id }).sort({ createdAt: 1 }).lean();
+    if (
+      !request.completionPin &&
+      ["accepted", "in_progress", "completed"].includes(String(request.status))
+    ) {
+      const fallbackPin = generateSixDigitPin();
+      await ServiceRequest.findByIdAndUpdate(request._id, {
+        completionPin: fallbackPin,
+        completionPinIssuedAt: new Date(),
+      });
+      request.completionPin = fallbackPin;
+    }
 
-    return NextResponse.json({ request, logs }, { status: 200 });
+    const logs = await RequestStatusLog.find({ requestId: request._id }).sort({ createdAt: 1 }).lean();
+    const reviews = await Review.find({ requestId: request._id })
+      .populate("fromAccountId", "fullName email")
+      .populate("toAccountId", "fullName email")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const canSeeExactAddress = account.role === "admin" || isCustomer || (isWorker && Boolean(request.addressVisibleToWorker));
+
+    const requestPayload = {
+      ...request,
+      customerAddressFull: canSeeExactAddress ? request.customerAddressFull : undefined,
+    };
+
+    return NextResponse.json(
+      {
+        request: requestPayload,
+        logs,
+        reviews,
+        viewer: {
+          role: account.role,
+          accountId: String(account._id),
+          isCustomer,
+          isWorker,
+        },
+      },
+      { status: 200 }
+    );
   } catch (error) {
     console.error("Get request detail error", error);
     return NextResponse.json({ error: "Failed to fetch request" }, { status: 500 });

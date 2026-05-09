@@ -3,6 +3,7 @@ import { getCurrentAccount } from "@/lib/server/auth";
 import { connectDB } from "@/lib/server/db";
 import WorkerCategoryChangeRequest from "@/models/WorkerCategoryChangeRequest";
 
+
 export async function GET(req: Request) {
   try {
     const account = await getCurrentAccount();

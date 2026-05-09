@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useToast } from "../components/ToastProvider";
 import { CalendarDays, Clock3, MapPin, MessageSquare, XCircle } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 type LogEntry = {
   _id: string;
@@ -41,6 +43,7 @@ export default function RequestDetailModal({
   onClose: () => void;
   onUpdated?: () => void;
 }) {
+  const toast = useToast();
   const [loading, setLoading] = useState(false);
   const [request, setRequest] = useState<RequestDetail | null>(null);
   const [logs, setLogs] = useState<LogEntry[]>([]);
@@ -83,43 +86,36 @@ export default function RequestDetailModal({
       if (!res.ok) {
         const errMsg = data?.error || "Failed to cancel";
         setMsg(errMsg);
-        try { useToast().push({ type: 'error', title: 'Cancel Failed', message: errMsg }); } catch {}
+        try { toast.push({ type: 'error', title: 'Cancel Failed', message: errMsg }); } catch {}
         return;
       }
       setMsg("Request cancelled");
-      try { useToast().push({ type: 'success', title: 'Request Cancelled', message: 'Your request was cancelled' }); } catch {}
+      try { toast.push({ type: 'success', title: 'Request Cancelled', message: 'Your request was cancelled' }); } catch {}
       onUpdated && onUpdated();
       onClose();
     } catch (err) {
       setMsg("Failed to cancel");
-      try { useToast().push({ type: 'error', title: 'Cancel Failed', message: 'Network error' }); } catch {}
+      try { toast.push({ type: 'error', title: 'Cancel Failed', message: 'Network error' }); } catch {}
     }
   }
 
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="mx-4 max-w-2xl rounded-lg bg-card p-6 shadow-lg">
-        <div className="mb-4 flex items-start justify-between">
-          <div>
-            <h3 className="text-lg font-bold">{request?.issueTitle || "Request details"}</h3>
-            <p className="text-sm text-muted-foreground">{request?.requestCode}</p>
-          </div>
-          <button onClick={onClose} title="Close" className="rounded p-1 hover:bg-secondary">
-            <XCircle className="h-5 w-5 text-muted-foreground" />
-          </button>
-        </div>
+    <Dialog open={open} onOpenChange={(isOpen) => { if (!isOpen) onClose(); }}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{request?.issueTitle || "Request details"}</DialogTitle>
+          <DialogDescription>{request?.requestCode}</DialogDescription>
+        </DialogHeader>
 
         {loading ? (
-          <p>Loading...</p>
+          <p className="py-4 text-sm text-muted-foreground">Loading...</p>
         ) : msg ? (
-          <p className="text-sm text-rose-600">{msg}</p>
+          <p className="py-4 text-sm text-rose-600">{msg}</p>
         ) : (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">{request?.issueDescription}</p>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-sm text-foreground">
               <p className="inline-flex items-center gap-2">
                 <CalendarDays className="h-4 w-4" />
                 {request && new Date(request.scheduledStart).toLocaleDateString()}
@@ -138,36 +134,36 @@ export default function RequestDetailModal({
               </p>
             </div>
 
-            <div>
-              <h4 className="mb-2 text-sm font-medium">Status timeline</h4>
+            <div className="rounded-lg border border-border p-4 bg-secondary/30">
+              <h4 className="mb-3 text-sm font-semibold">Status timeline</h4>
               <div className="space-y-2">
                 {logs.length === 0 && <p className="text-sm text-muted-foreground">No events yet.</p>}
                 {logs.map((log) => (
                   <div key={log._id} className="flex items-start gap-3">
                     <div className="h-2 w-2 rounded-full bg-accent mt-1" />
                     <div>
-                      <p className="text-sm font-medium">{log.toStatus}</p>
-                      <p className="text-xs text-muted-foreground">{log.note}</p>
-                      <p className="text-xs text-muted-foreground">{new Date(log.createdAt || "").toLocaleString()}</p>
+                      <p className="text-sm font-medium capitalize">{log.toStatus.replace("_", " ")}</p>
+                      {log.note && <p className="text-xs text-muted-foreground">{log.note}</p>}
+                      <p className="mt-0.5 text-[10px] text-muted-foreground">{new Date(log.createdAt || "").toLocaleString()}</p>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="mt-4 flex justify-end gap-2">
+            <div className="mt-6 flex justify-end gap-2">
               {(request?.status === "requested" || request?.status === "accepted") && (
-                <button onClick={() => void cancelRequest()} className="rounded-md border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-secondary">
+                <Button onClick={() => void cancelRequest()} variant="outline">
                   Cancel Request
-                </button>
+                </Button>
               )}
-              <button onClick={onClose} className="rounded-md bg-secondary px-3 py-1.5 text-sm font-medium text-secondary-foreground">
+              <Button onClick={onClose} variant="secondary">
                 Close
-              </button>
+              </Button>
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

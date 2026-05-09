@@ -6,6 +6,7 @@ import OnboardingGate from "@/components/OnboardingGate";
 import { cn } from "@/lib/utils";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ToastProvider } from "@/components/ToastProvider";
 
 const figtree = Figtree({subsets:['latin'],variable:'--font-sans'});
 
@@ -42,11 +43,11 @@ export default function RootLayout({
             enableSystem
             disableTransitionOnChange
           >
-            <OnboardingGate />
-            <Navbar/>
-            {/* ToastProvider to show action feedback */}
-            {/* eslint-disable-next-line @typescript-eslint/no-var-requires */}
-            {typeof window !== "undefined" && require("@/components/ToastProvider").ToastProvider({ children })}
+            <ToastProvider>
+              <OnboardingGate />
+              <Navbar/>
+              {children}
+            </ToastProvider>
           </ThemeProvider>
       </body>
     </html>
